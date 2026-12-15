@@ -25,6 +25,7 @@ function drawSteps(){
   $('progress-label').textContent=Math.round(n*100/episode.items.length)+'% hoàn tất';
   $('auto-run').disabled=busy||episode.phase===6;
   $('restart').disabled=busy;
+  document.querySelectorAll('.finger-row input,.axis-row input').forEach(input=>input.disabled=busy);
 }
 function setSelected(id){
   if(!episode||busy)return;
@@ -97,7 +98,7 @@ async function runStep(index){
     console.error(e);record('step_error',{index,message:String(e)});
     notice('Lỗi mô phỏng: '+e.message);
   }finally{
-    world.setWater(false);world.rig.home();busy=false;drawSteps();
+    world.setWater(false);world.rig.home();busy=false;drawSteps();refreshAxisControls();
   }
 }
 async function runAll(){
@@ -112,7 +113,44 @@ function reset(){
   episode=createEpisode(ITEMS.map(e=>e.id));
   started=Date.now();events=[];
   record('episode_reset',{schema:'yourhand.sinklab.3d.v2'});
-  drawSteps();notice('Đã tạo mẻ mới. Chọn đồ vật hoặc phát lệnh “bắt đầu rửa chén”.');
+  drawSteps();refreshAxisControls();notice('Đã tạo mẻ mới. Chọn đồ vật hoặc phát lệnh “bắt đầu rửa chén”.');
+}
+const AXES=[
+  {id:'x',label:'X',min:-1.8,max:1.8,step:.01},
+  {id:'y',label:'Y',min:.4,max:2.1,step:.01},
+  {id:'z',label:'Z',min:-.95,max:1.65,step:.01}
+];
+function buildAxisControls(){
+  $('axis-controls').innerHTML=AXES.map(axis=>'<div class="axis-row"><label for="axis-'+axis.id+'">'+axis.label+'</label><input type="range" id="axis-'+axis.id+'" min="'+axis.min+'" max="'+axis.max+'" step="'+axis.step+'" aria-label="Wrist target '+axis.label+'"><output id="axis-val-'+axis.id+'">—</output></div>').join('');
+  for(const axis of AXES){
+    $('axis-'+axis.id).addEventListener('input',()=>{
+      if(!world||busy)return;
+      const wanted=AXES.map(a=>Number($('axis-'+a.id).value));
+      const actual=world.rig.setWristTarget(selectedSide,wanted);
+      AXES.forEach((a,i)=>{
+        $('axis-'+a.id).value=String(actual.getComponent(i));
+        $('axis-val-'+a.id).textContent=actual.getComponent(i).toFixed(2);
+      });
+    });
+    $('axis-'+axis.id).addEventListener('change',()=>{
+      if(!world||busy)return;
+      record('wrist_xyz',{side:selectedSide,target:world.rig.targets[selectedSide].toArray().map(number)});
+    });
+  }
+  $('home-wrist').onclick=()=>{
+    if(!world||busy)return;
+    world.rig.setWristTarget(selectedSide,selectedSide==='left'?[-.55,1.18,.9]:[.55,1.18,.9]);
+    refreshAxisControls();record('wrist_home',{side:selectedSide});
+  };
+  refreshAxisControls();
+}
+function refreshAxisControls(){
+  if(!world||!$('axis-x'))return;
+  const v=world.rig.targets[selectedSide];
+  AXES.forEach((a,i)=>{
+    $('axis-'+a.id).value=String(v.getComponent(i));
+    $('axis-val-'+a.id).textContent=v.getComponent(i).toFixed(2);
+  });
 }
 function buildFingerControls(){
   const root=$('finger-controls');
@@ -136,6 +174,7 @@ function refreshSliders(){
     $('servo-'+i).value=v;
     $('servo-val-'+i).textContent=String(v);
   }
+  refreshAxisControls();
   $('select-left').classList.toggle('active',selectedSide==='left');
   $('select-right').classList.toggle('active',selectedSide==='right');
 }
@@ -198,7 +237,7 @@ function setup(){
   try{world=new SinkWorld($('viewport'),{onSelect:setSelected,onFrame:updateHUD});}
   catch(e){console.error(e);$('loading').innerHTML='<strong>Không thể khởi tạo WebGL</strong><small>'+String(e.message).replace(/[<>&]/g,'')+'</small>';notice('Trình duyệt cần WebGL2 và quyền tải thư viện Three.js từ CDN.');return;}
   $('loading').classList.add('hide');
-  world.showAxes(true);reset();buildFingerControls();registerSpeech();
+  world.showAxes(true);reset();buildAxisControls();buildFingerControls();registerSpeech();
   $('command-form').addEventListener('submit',e=>{e.preventDefault();if($('command').value.trim())executeCommand($('command').value.trim())});
   $('auto-run').addEventListener('click',runAll);
   $('restart').addEventListener('click',reset);
