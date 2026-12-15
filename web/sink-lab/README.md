@@ -28,3 +28,6 @@ This is a **2D staged animation**, not physically correct 3D bimanual dexterity,
 ## Reference and provenance
 
 The independent browser prototype is inspired by the evaluation/playability goals of [Composo's DishwasherBench](https://github.com/composo-ai/DishwasherBench) (MIT licensed). DishwasherBench is a *dishwasher-loading and machine wash* simulator and is not a source of manual hand-washing dynamics. No DishwasherBench code or assets are copied. YourHand's pre-existing robot stack remains Apache-2.0 licensed.
+
+## Gold/black anthropomorphic hand revision
+Original procedural SVG geometry inspired by the user-provided reference photo: mirrored five-digit hands, gold shells, dark pads, visible joints, thumb opposition and animated grasp/scrub poses. The photo is not redistributed. Joint motion is stylized 2D projection, not measured kinematics or a manufacturer CAD model. Selecting an object prioritizes it within a batch phase.
