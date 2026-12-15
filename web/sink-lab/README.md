@@ -1,33 +1,83 @@
-# YourHand Sink Lab — Bimanual dishwashing browser prototype
+# YourHand Sink Lab 3D — Bimanual dishwashing kinematics (v2)
 
-A standalone, dependency-free browser visualization inside the AIRSEAI / yourhand repository. It **does not** change AIRSEAI's Isaac Sim, LeRobot, URDF, datasets or robot control code.
+**Entry:** `web/sink-lab/index.html` · **Public path:** `/yourhand/web/sink-lab/` (requires GitHub Pages configured).
+This independent browser demonstrator does not modify or launch the AIRSEAI Isaac Sim, URDF, ROS, sensor, or LeRobot pipelines in the repository.
 
-## Start locally
+## Start
 
-Open `web/sink-lab/index.html` in Chrome or Edge. For a local static server:
-
-```sh
+```bash
+git clone https://github.com/Base27-CVNSS/yourhand.git
+cd yourhand
 python -m http.server 8000
 # Visit http://localhost:8000/web/sink-lab/
 ```
 
-GitHub Pages can serve `/web/sink-lab/` when Pages is configured to publish main/root.
+Requires a modern browser with WebGL, ES import maps, network access to the **pinned Three.js 0.180.0 CDN**. Microphone recognition is optional and browser-dependent; typed Vietnamese commands always remain available. Do not run the page as `file://`, because browser module security rules can block it.
 
-## What works
+Run tests (Node >= 20): `cd web/sink-lab && npm test`.
 
-- First-person sink scene with two animated stylized human hands, dishes, bowls, spoon, chopsticks, faucet, waste bin, soap, drying rack.
-- Six mandatory phases: discard scraps → pre-rinse → apply detergent → scrub → rinse → rack.
-- Clickable objects, staged changes, progress, timer, score, JSON episode export, resets.
-- Typed Vietnamese commands and microphone recognition via the optional browser Web Speech API.
-- No account, server, API key or microphone data stored by this app. Browser speech services may process audio according to browser vendor policies.
+## Design / responsibility boundaries
 
-## Limitations
+```text
+index.html + style.css   UI, viewport, camera tools, voice and servo controls
+main3d.js                UI orchestration, motion timeline, episode JSON export
+simulation-core.js       Pure deterministic six-phase state machine
+robot-hand.js            Five-finger bilateral kinematic chain, 2-link arm visualization
+scene3d.js               Three.js renderer, objects, picking, camera, water particles
+tests/                   Node built-in unit tests for transitions and command parsing
+```
 
-This is a **2D staged animation**, not physically correct 3D bimanual dexterity, inverse kinematics, force/contact simulation, fluid/soap chemistry, RL training or a robotics benchmark. Clicking an item selects it for visualization; the six-step state machine is intentionally simplified. A future realistic version should use Three.js/WebGPU for visuals, GLB rigged hands, IK, grasp states, a physics/fluid model, and a WebSocket/ROS bridge to the AIRSEAI simulator, with safety interlocks for physical hardware.
+Coordinate frame is a **schematic world frame** with units labeled illustrative metres:
+- **+X** to the right across the counter.
+- **+Y** vertically upward.
+- **+Z** toward the user/operator. The sink back is at negative Z.
 
-## Reference and provenance
+Robot models are procedural original geometry in gold/black, based on the *visible design cues* of the user-supplied photograph. The photograph itself and manufacturer geometry are not embedded or redistributed. The model has **five fingers per hand** with **three visible hinge angles per finger**, totaling 15 visible hinges per hand. There are **five independently commanded percent channels** per hand (coupled visual joints) plus wrist target translation. Do **not** equate 15 animated hinges with 15 independently actuated DoF.
 
-The independent browser prototype is inspired by the evaluation/playability goals of [Composo's DishwasherBench](https://github.com/composo-ai/DishwasherBench) (MIT licensed). DishwasherBench is a *dishwasher-loading and machine wash* simulator and is not a source of manual hand-washing dynamics. No DishwasherBench code or assets are copied. YourHand's pre-existing robot stack remains Apache-2.0 licensed.
+The hands include palm cover/pad, knuckles, distal tactile-looking pads, thumb opposition, mirrored left/right geometry. The two-arm rig uses a geometric two-link elbow point calculation with reachable-target clamping and interpolated wrist translation. It is **not** a whole-body IK optimizer and has **no** collision avoidance, gravity, torque control, haptics, fluid solver, soap chemistry or physically evaluated grip force.
 
-## Gold/black anthropomorphic hand revision
-Original procedural SVG geometry inspired by the user-provided reference photo: mirrored five-digit hands, gold shells, dark pads, visible joints, thumb opposition and animated grasp/scrub poses. The photo is not redistributed. Joint motion is stylized 2D projection, not measured kinematics or a manufacturer CAD model. Selecting an object prioritizes it within a batch phase.
+## Stages
+
+1. Clear food scraps into the trash.
+2. Pre-rinse.
+3. Apply detergent with the sponge.
+4. Scrub using two animated hands.
+5. Rinse off foam.
+6. Place dishes, bowls, cutlery onto the drying rack.
+
+State transitions are validated in `simulation-core.js`; an item cannot skip stages. Each episode records timestamps, actions, item state and wrist/joint snapshots and can be downloaded as JSON. A clicked item is prioritized during the next phase; the current phase still processes the whole batch.
+
+## Commands
+
+- `bắt đầu rửa chén`, `tự động` — run entire episode.
+- `nhặt rác`, `rửa sơ`, `xà phòng`, `chà cọ`, `xả sạch`, `để ráo`.
+- `nắm tay trái`, `mở tay phải`, `đặt lại`, `tiếp theo`.
+
+A microphone can use browser Web Speech API. The API may send audio to a browser-vendor recognition service, so **do not claim voice audio is processed locally**. No audio is retained by this project; episode JSON contains recognized text if voice was used.
+
+## Servo mapping and references
+
+The uHand2 `pyuhand` README identifies axes **1 thumb, 2 index, 3 middle, 4 ring, 5 pinky, 6 wrist**, with `setTargetPercent(...)` in **0=closed to 100=open**. Sink Lab maps channels **1–5** to the respective visual fingers. The virtual wrist XYZ is **not** a validated translation of uHand axis 6. Joint angular limits are qualitative, not measured uHand geometry.
+
+Related references (consulted as concepts; **no code or copyrighted 3D model copied**):
+- https://github.com/peteh/pyuhand
+- https://github.com/playfultechnology/robotic-hand
+- https://github.com/DYBInh2k5/He_thong_Dieu_khien_bang_Cu_chi_Tay
+- https://github.com/Akshay6077/Expressive-Robotic-Hand
+- https://github.com/Hiwonder
+- https://github.com/composo-ai/DishwasherBench (dishwasher-loading / wash evaluation, **not** robotic manual dishwashing).
+
+## Roadmap for engineering-grade 3D
+
+1. Replace the procedural demonstrator with licensed manufacturer GLB/URDF + verified link frames and actual DH/joint specs.
+2. Add constrained wrist and fingertip IK, self/environment collision and grasp contact resolution, measured friction and forces (e.g. Rapier/Isaac Lab).
+3. Integrate liquid/foam/soil transport if quantitative cleaning metrics are required; particle visuals are not a fluid simulation.
+4. Connect to AIRSEAI/LeRobot only after defined data schemas and separate operator-reviewed safety interlocks. **Do not stream simulated servo percentages directly to real hardware**.
+
+## Quality
+
+The GitHub Action `sink-lab.yml` performs Node syntax validation and deterministic unit tests for the workflow and Vietnamese command parser. Browser/graphics output is **not** certified by those tests; manually validate Chrome/Edge/WebGL and mobile view.
+
+## Licence and third-party distribution
+
+Existing repository license remains as-is (Apache-2.0). Three.js is imported at runtime from a pinned external CDN; its own MIT license applies. No external hand mesh assets are bundled.

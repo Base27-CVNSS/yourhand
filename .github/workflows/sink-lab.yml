@@ -1,0 +1,34 @@
+name: Sink Lab 3D CI
+on:
+  push:
+    paths:
+      - 'web/sink-lab/**'
+      - '.github/workflows/sink-lab.yml'
+  pull_request:
+    paths:
+      - 'web/sink-lab/**'
+      - '.github/workflows/sink-lab.yml'
+  workflow_dispatch:
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check ES module syntax
+        run: |
+          for f in web/sink-lab/*.js; do node --check "$f"; done
+      - name: Execute unit tests
+        working-directory: web/sink-lab
+        run: npm test
+      - name: Check static entrypoint
+        run: |
+          test -f web/sink-lab/index.html
+          test -f web/sink-lab/scene3d.js
+          test -f web/sink-lab/robot-hand.js
+          test -f web/sink-lab/main3d.js
+          grep -q 'type="importmap"' web/sink-lab/index.html
